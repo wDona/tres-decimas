@@ -35,6 +35,8 @@
   let c = $state.raw<J.Cancion | null>(null);
   let inicio = 0, frases: J.Frase[] = [];
   let gastado = $state(0), intentos = $state(0), oidas = $state(0), peldano = $state(0), foco = $state(0), vistas = $state(1);
+  let dicho = $state(''); // el artista, ya acertado
+  let consuelo = $state(0); // puntos por el artista: solo cuentan si no sale la canción
   let conVoz = $state(false), mensaje = $state(''), sonando = $state(0), vez = $state(0);
   let opciones = $state.raw<J.Cancion[]>([]), reto = $state.raw<J.Reto | null>(null), trozo = $state.raw<string[]>([]), deOtra = $state(false);
   let dichas = $state<string[]>([]), elegida = $state('');
@@ -68,6 +70,7 @@
     callar();
     [fase, error, c] = ['cargando', '', cola[i]];
     [gastado, intentos, oidas, peldano, foco, vistas, conVoz, mensaje, sonando, elegida, dichas, trozo, deOtra, reto, frases, opciones] = [0, 0, 0, 0, 0, 1, false, '', 0, '', [], [], false, null, [], []];
+    [consuelo, dicho] = [0, ''];
     const x = cola[i];
     try {
       const leida = x.letra === 'no' || modo === 'portada' || modo === 'pistas' ? [] : await api.letra(x.id);
@@ -136,7 +139,7 @@
 
   function resolver(ok: boolean) {
     if (fase !== 'juega') return;
-    const p = ok ? vale : 0;
+    const p = ok ? vale : consuelo;
     hechas.push({ c: c!, quien, ok, puntos: p });
     const veces = leer('veces');
     guardar('veces', { ...veces, [c!.id]: (veces[c!.id] ?? 0) + 1 });
@@ -162,7 +165,14 @@
     if (q <= 0) return resolver(false);
     mensaje = `${queDice} ${q === 1 ? 'Te queda 1 intento.' : `Te quedan ${q} intentos.`}`;
   }
-  const responder = (texto: string, x?: J.Cancion) => ((x ? J.mismaCancion(x, c!) : J.acierta(texto, c!)) ? resolver(true) : fallar(`«${texto}» no es.`));
+  function responder(texto: string, x?: J.Cancion) {
+    if (x ? J.mismaCancion(x, c!) : J.acierta(texto, c!)) return resolver(true);
+    if (x || !J.aciertaArtista(texto, c!)) return fallar(`«${texto}» no es.`);
+    // decir el artista no gasta intento. Si ya lo enseñó una pista, tampoco da puntos
+    if (!consuelo && !lasPistas.slice(0, vistas).some((p) => p.que === 'Artista')) consuelo = J.puntosArtista(vale);
+    mensaje = '';
+    dicho = c!.artista;
+  }
   function elegir(x: J.Cancion) {
     if (fase !== 'juega') return;
     elegida = x.id;
@@ -313,7 +323,7 @@
       </div>
 
       <div class="responde">
-        <p class="aviso" role="status">{#if mensaje}<span class="fallo">{mensaje}</span>{:else}<span class="nota num">Vale {vale} puntos</span>{/if}</p>
+        <p class="aviso" role="status">{#if mensaje}<span class="fallo">{mensaje}</span>{:else if dicho}<span class="bien num">Es de {dicho}{consuelo ? `: +${consuelo}` : ''}. ¿Y la canción?</span>{:else}<span class="nota num">Vale {vale} puntos</span>{/if}</p>
         {#if opciones.length || reto?.opciones.length}
           <div class="opciones">
             {#each opciones as o, n (o.id)}<button class="pieza {COLORES[n]}" onclick={() => elegir(o)}><kbd aria-hidden="true">{n + 1}</kbd><span><b>{o.titulo}</b><small>{o.artista}</small></span></button>{/each}
@@ -337,7 +347,7 @@
     </section>
   {:else if fase === 'resuelta' && c && ultima}
     <section class="centro resuelta">
-      <p class="veredicto {ultima.ok ? 'verde' : 'azul'}" role="status">{#if ultima.ok}<Check size={24} aria-hidden="true" />+{ultima.puntos}{:else}Era esta{/if}</p>
+      <p class="veredicto {ultima.ok ? 'verde' : 'azul'}" role="status">{#if ultima.ok}<Check size={24} aria-hidden="true" />+{ultima.puntos}{:else if ultima.puntos}Artista +{ultima.puntos}{:else}Era esta{/if}</p>
       <div class="cae"><Portada {c} lado={240} /></div>
       <h1>{c.titulo}</h1>
       <p class="autor">{c.artista}{c.ano ? ` · ${c.ano}` : ''}</p>
@@ -361,7 +371,7 @@
       <div class="acciones"><button class="pieza roja grande" {@attach enfocar} onclick={nueva}>Jugar otra</button><button class="plano" onclick={terminar}>Cambiar de modo</button></div>
       <ul class="repaso">
         {#each hechas as h}
-          <li><Portada c={h.c} lado={40} /><span class="que"><b class="corta">{h.c.titulo}</b><small class="nota corta">{h.c.artista}{enGrupo ? ` · ${jugadores[h.quien]}` : ''}</small></span><span class="num">{h.ok ? `+${h.puntos}` : 'Fallada'}</span></li>
+          <li><Portada c={h.c} lado={40} /><span class="que"><b class="corta">{h.c.titulo}</b><small class="nota corta">{h.c.artista}{enGrupo ? ` · ${jugadores[h.quien]}` : ''}</small></span><span class="num">{h.ok ? `+${h.puntos}` : h.puntos ? `Artista +${h.puntos}` : 'Fallada'}</span></li>
         {/each}
       </ul>
     </section>

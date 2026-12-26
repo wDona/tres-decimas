@@ -40,6 +40,7 @@ stateDiagram-v2
 | Caso | Puntos |
 |---|---|
 | Ayuda, escucha o fallo | −25 % |
+| Solo el artista, escribiendo | 20 % de lo que valía, sin gastar intento |
 | Escalera | 800 − 100 por peldaño |
 | Mínimo al acertar | 25 % |
 | Nivel n | n × 100 |

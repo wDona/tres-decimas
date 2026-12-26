@@ -16,6 +16,13 @@ test('respuestas escritas', () => {
   assert.equal(J.acierta('Metallica', c('f', 'Metallica', 'Metallica')), true);
 });
 
+test('artista de consuelo', () => {
+  const x = c('a', 'Sol', 'Simon & Garfunkel');
+  for (const [dicho, vale] of [['simon y garfunkel', true], ['Garfunkel', true], ['garfunkell', true], ['sol', false], ['', false], ['&', false]] as const) assert.equal(J.aciertaArtista(dicho, x), vale, dicho);
+  assert.equal(J.puntosArtista(J.puntos(8, 0)), 160);
+  for (let n = 1; n <= 8; n++) assert.ok(J.puntosArtista(J.puntos(n, 0)) < J.puntos(n, 9)); // nunca más que acertar la canción
+});
+
 test('repetidas al añadir', () => {
   const k = (titulo: string) => J.clave({ artista: 'Ana', titulo });
   for (const t of ['Sol (Remastered 2011)', 'Sol - 2011 Remaster', 'SOL [feat. Leo]', 'Sol feat. Leo', 'Sol (feat. Leo) (2009 Remastered Version)']) assert.equal(k(t), k('Sol'), t);

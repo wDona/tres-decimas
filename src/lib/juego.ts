@@ -93,6 +93,10 @@ export function acierta(texto: string, c: Cancion): boolean {
   return [plano(c.titulo), plano(tituloCorto(c.titulo))].some((t) => igual(dicho, t) || (artista !== t && igual(sinArtista, t)));
 }
 
+/** El artista entero o, si son varios, cualquiera de ellos. */
+export const aciertaArtista = (texto: string, c: Cancion) =>
+  [c.artista, ...c.artista.split(/\s*[,&/]\s*|\s+(?:feat|ft)\.?\s+|\s+[xy]\s+/i)].some((a) => igual(plano(texto), plano(a)));
+
 /** Para no añadir dos veces la misma: un remaster o un «feat.» no la hacen otra; un directo o un remix, sí. */
 export const clave = (c: { artista: string; titulo: string }) =>
   `${plano(c.artista)}|${plano(c.titulo.replace(/\s*[([]\s*(feat|ft|with|con)\b[^)\]]*[)\]]/gi, '').replace(/\s*[([][^)\]]*\bremaster[^)\]]*[)\]]/gi, '').replace(/\s+-\s+[^-]*\bremaster.*$/i, '').replace(/\s+(feat|ft)\.?\s[^([]*$/i, '')) || plano(c.titulo)}`;
@@ -218,6 +222,8 @@ export const OIDAS = 3;
 
 /** Cada nivel vale 100 más. Cada ayuda o fallo quita un cuarto, y acertar siempre deja al menos otro. */
 export const puntos = (nivel: number, gastado: number) => Math.round(nivel * 100 * Math.max(0.25, 1 - 0.25 * gastado));
+/** Consuelo por decir el artista y no la canción: un quinto de lo que valía en ese momento. */
+export const puntosArtista = (vale: number) => Math.round(vale / 5);
 /** Escalera: peldaño 0 (0,3 s) vale 800 y cada uno que se sube quita 100. */
 export const puntosEscalera = (peldano: number) => Math.max(100, 800 - 100 * peldano);
 

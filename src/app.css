@@ -99,6 +99,7 @@ legend { padding: 0; }
 .campo::placeholder { color: var(--texto-2); opacity: 1; }
 .panel { background: var(--superficie); border-radius: var(--r-panel); padding: var(--e5); }
 .fallo { color: light-dark(oklch(0.46 0.18 28), oklch(0.8 0.12 28)); font-weight: 600; }
+.bien { color: light-dark(oklch(0.42 0.1 160), oklch(0.82 0.11 160)); font-weight: 600; }
 
 dialog {
   margin: auto; width: min(26rem, calc(100vw - 2rem)); border: 0; border-radius: var(--r-panel); padding: var(--e5); background: var(--superficie); color: var(--texto);
