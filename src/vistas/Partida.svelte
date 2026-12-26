@@ -262,9 +262,19 @@
   let raiz: HTMLElement;
   const campos = () => [...raiz.querySelectorAll<HTMLInputElement>('.responde .campo')];
 
+  // Pedir ayuda: la tecla a la derecha de la S de dvorak (Ñ o ; en qwerty), por su sitio y no por lo que escribe.
+  // Lo que lleva pintado depende de la distribución, y se aprende de lo que se teclea.
+  const DVORAK: Record<string, string> = { KeyS: 'o', KeyD: 'e', KeyF: 'u', KeyJ: 'h', KeyK: 't', KeyL: 'n', Semicolon: 's' };
+  let teclaAyuda = $state(localStorage.teclaAyuda ?? "'");
+  function aprender(e: KeyboardEvent) {
+    const t = e.code === 'Quote' ? (e.key === 'Dead' ? '´' : e.key) : DVORAK[e.code] && (e.key.toLowerCase() === DVORAK[e.code]) !== (teclaAyuda === '-') ? (teclaAyuda === '-' ? "'" : '-') : teclaAyuda;
+    if (t.length === 1 && t !== teclaAyuda && !e.shiftKey && !e.ctrlKey) localStorage.teclaAyuda = teclaAyuda = t;
+  }
+
   /** Toda la partida se juega sin ratón. Las teclas están escritas en los botones. */
   function tecla(e: KeyboardEvent) {
     if (salir || e.isComposing || e.metaKey || e.altKey) return;
+    aprender(e);
     const campo = e.target instanceof HTMLInputElement ? e.target : null, boton = e.target instanceof HTMLButtonElement;
     const hacer = (f: () => void) => {
       e.preventDefault(); // si no, la misma pulsación actúa también sobre lo que salga después
@@ -279,11 +289,13 @@
     if (e.ctrlKey) {
       if (e.key === 'Enter') hacer(() => resolver(false));
       else if (e.key === ' ') hacer(oir);
+      else if (e.code === 'Quote' && hayAyuda) hacer(ayuda);
       return;
     }
     const vacio = !campo?.value;
     if (e.key === ' ' && vacio && !boton && suena) return hacer(oir);
-    if (e.key === 'ArrowRight' && vacio && hayAyuda) return hacer(ayuda);
+    // el guion no sale en casi ningún título: ese vale también a medio escribir
+    if (hayAyuda && ((e.key === 'ArrowRight' && vacio) || (e.code === 'Quote' && (vacio || e.key === '-')))) return hacer(ayuda);
     if (campo && reto) {
       const v = campos(), n = v.indexOf(campo);
       const va = e.key === 'Enter' ? v.slice(n + 1).find((x) => !x.value.trim()) : e.key === 'ArrowDown' ? v[n + 1] : e.key === 'ArrowUp' ? v[n - 1] : undefined;
@@ -376,9 +388,9 @@
           <Respuesta {todas} enviar={responder} vacio={() => oir()} />
         {/if}
         <div class="ayudas">
-          {#if modo === 'escalera' && peldano < 7}<button class="pieza amarilla" onclick={ayuda}><ChevronsUp size={20} aria-hidden="true" />Oír {PELDANOS[peldano + 1].nombre}<kbd aria-hidden="true">→</kbd></button>{/if}
-          {#if modo === 'capas' && !conVoz}<button class="pieza amarilla" onclick={ayuda}><Layers size={20} aria-hidden="true" />Meter la voz<kbd aria-hidden="true">→</kbd></button>{/if}
-          {#if modo === 'pistas' && vistas < lasPistas.length}<button class="pieza amarilla" onclick={ayuda}>Ver otra pista<kbd aria-hidden="true">→</kbd></button>{/if}
+          {#if modo === 'escalera' && peldano < 7}<button class="pieza amarilla" onclick={ayuda}><ChevronsUp size={20} aria-hidden="true" />Oír {PELDANOS[peldano + 1].nombre}<kbd aria-hidden="true">{teclaAyuda}</kbd></button>{/if}
+          {#if modo === 'capas' && !conVoz}<button class="pieza amarilla" onclick={ayuda}><Layers size={20} aria-hidden="true" />Meter la voz<kbd aria-hidden="true">{teclaAyuda}</kbd></button>{/if}
+          {#if modo === 'pistas' && vistas < lasPistas.length}<button class="pieza amarilla" onclick={ayuda}>Ver otra pista<kbd aria-hidden="true">{teclaAyuda}</kbd></button>{/if}
           <button class="plano" onclick={() => resolver(false)}>No la sé<kbd aria-hidden="true">Ctrl ↵</kbd></button>
         </div>
         {#if !opciones.length && !reto}<p class="nota truco"><kbd>Tab</kbd> elige una sugerencia{#if suena}{' · '}<kbd>Ctrl Espacio</kbd> vuelve a sonar mientras escribes{/if}</p>{/if}
