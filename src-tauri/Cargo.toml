@@ -1,0 +1,37 @@
+[package]
+name = "tres-decimas"
+version = "0.1.0"
+description = "Adivina la canción con tres décimas de segundo"
+edition = "2021"
+
+[lib]
+name = "tres_decimas_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+symphonia = { version = "0.6", default-features = false, features = ["aac", "isomp4"] }
+ureq = { version = "3", default-features = false }
+getrandom = "0.3"
+
+# el servidor que comparte las canciones y la cola solo existen en el PC
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tiny_http = "0.12"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+# el APK de prueba va en modo debug: sin esto, descodificar audio en el móvil sería lentísimo
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+codegen-units = 1
+lto = true
+panic = "abort"
+strip = true

@@ -1,0 +1,110 @@
+/* BRIEF
+   Sujeto: juego de adivinar canciones, solo o en grupo, en el PC y en el móvil. Emoción: «¡esa me la sé!».
+   Modo: Producto con momentos de juguete. Navegación y formularios convencionales.
+   Dirección: juguete musical de madera pintada con piezas geométricas.
+   Paleta: pared azul claro, pintura roja, amarilla, verde y azul marino, canto de abedul sin pintar.
+   Tipografía: Gabarito (geométrica y maciza, como letras de madera) y Instrument Sans para leer.
+   Firma: la torre apilable. Cuanto menos tiempo se oye, más pequeña y más alta es la pieza. El canto de cada
+   pieza es madera cruda, no un tono más oscuro de la pintura.
+   Motion: las piezas se hunden al pulsarlas; al acertar, la portada cae en su sitio.
+   Primera pantalla:   [modos: 8 fichas]  |  [torre de niveles]
+                       [rondas · quién juega]   [Jugar]                                                     */
+:root {
+  color-scheme: light dark;
+  --fondo: light-dark(oklch(0.89 0.05 225), oklch(0.23 0.05 262));
+  --superficie: light-dark(oklch(0.985 0.008 225), oklch(0.31 0.055 262));
+  --superficie-2: light-dark(oklch(0.945 0.022 225), oklch(0.37 0.06 262));
+  --linea: light-dark(oklch(0.27 0.07 262 / 0.5), oklch(0.93 0.02 225 / 0.45));
+  --texto: light-dark(oklch(0.26 0.07 262), oklch(0.95 0.015 225));
+  --texto-2: light-dark(oklch(0.4 0.06 262), oklch(0.82 0.03 225));
+  --foco: light-dark(oklch(0.26 0.07 262), oklch(0.9 0.14 88));
+  --madera: light-dark(oklch(0.8 0.08 72), oklch(0.66 0.075 68));
+  --madera-2: light-dark(oklch(0.66 0.085 64), oklch(0.5 0.07 62));
+  --tinta: oklch(0.26 0.07 262);
+  --nata: oklch(0.985 0.008 90);
+  --rojo: oklch(0.55 0.195 30);
+  --amarillo: oklch(0.84 0.155 86);
+  --verde: oklch(0.48 0.105 160);
+  --azul: oklch(0.42 0.13 262);
+  --rosa: oklch(0.82 0.085 8);
+  --fuente-titulo: 'Gabarito Variable', system-ui, sans-serif;
+  --fuente: 'Instrument Sans Variable', system-ui, sans-serif;
+  --t-1: 0.875rem;
+  --t0: 1rem;
+  --t1: 1.25rem;
+  --t2: 1.5625rem;
+  --t3: clamp(1.75rem, 1.4rem + 1.8vw, 2.5rem);
+  --t4: clamp(2.5rem, 1.8rem + 3.6vw, 4rem);
+  --e1: 0.25rem; --e2: 0.5rem; --e3: 0.75rem; --e4: 1rem; --e5: 1.5rem; --e6: 2rem; --e7: 3rem;
+  --r-control: 12px;
+  --r-pieza: 16px;
+  --r-panel: 24px;
+  --canto: 0 5px 0 var(--madera), 0 7px 0 var(--madera-2);
+  --canto-bajo: 0 1px 0 var(--madera), 0 3px 0 var(--madera-2);
+  --sale: cubic-bezier(0.23, 1, 0.32, 1);
+  --cae: cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+*, *::before, *::after { box-sizing: border-box; }
+* { margin: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  background: var(--fondo); color: var(--texto); font: 400 var(--t0) / 1.5 var(--fuente);
+  -webkit-tap-highlight-color: transparent; overflow-x: hidden;
+}
+h1, h2, h3 { font-family: var(--fuente-titulo); font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; text-wrap: balance; }
+h1 { font-size: var(--t3); }
+h2 { font-size: var(--t2); }
+h3 { font-size: var(--t1); }
+button, input { font: inherit; color: inherit; }
+ul, ol { list-style: none; padding: 0; }
+fieldset { border: 0; padding: 0; min-width: 0; }
+legend { padding: 0; }
+:focus-visible { outline: 3px solid var(--foco); outline-offset: 3px; }
+.oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.nota { color: var(--texto-2); font-size: var(--t-1); }
+.num { font-variant-numeric: tabular-nums; }
+.corta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* pieza: cara pintada y canto de madera */
+.pieza {
+  --cara: var(--superficie); --sobre: var(--texto);
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--e2);
+  min-height: 48px; padding: var(--e2) var(--e5); border: 0; border-radius: var(--r-pieza);
+  background: var(--cara); color: var(--sobre); box-shadow: var(--canto); margin-bottom: 7px;
+  font-family: var(--fuente-titulo); font-weight: 700; text-align: center; user-select: none; -webkit-user-select: none;
+  transition: transform 120ms var(--sale), box-shadow 120ms var(--sale);
+}
+.pieza:active:not(:disabled), .pieza.hundida { transform: translateY(4px); box-shadow: var(--canto-bajo); }
+.pieza:disabled { opacity: 0.55; }
+.roja { --cara: var(--rojo); --sobre: var(--nata); }
+.amarilla { --cara: var(--amarillo); --sobre: var(--tinta); }
+.verde { --cara: var(--verde); --sobre: var(--nata); }
+.azul { --cara: var(--azul); --sobre: var(--nata); }
+.rosa { --cara: var(--rosa); --sobre: var(--tinta); }
+.grande { min-height: 64px; font-size: var(--t1); }
+
+/* acciones secundarias: sin canto, para que no compitan */
+.plano {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--e2); min-height: 44px; min-width: 44px; padding: var(--e2) var(--e3);
+  border: 0; border-radius: var(--r-control); background: none; font-weight: 600;
+}
+.plano:active { background: var(--superficie-2); }
+@media (hover: hover) {
+  .plano:hover { background: var(--superficie-2); }
+  .pieza:hover:not(:disabled, :active, .hundida) { transform: translateY(-1px); }
+}
+.campo {
+  width: 100%; min-height: 52px; padding: var(--e2) var(--e4); border: 2px solid var(--linea); border-radius: var(--r-control); background: var(--superficie); color: var(--texto);
+}
+.campo::placeholder { color: var(--texto-2); opacity: 1; }
+.panel { background: var(--superficie); border-radius: var(--r-panel); padding: var(--e5); }
+.fallo { color: light-dark(oklch(0.46 0.18 28), oklch(0.8 0.12 28)); font-weight: 600; }
+
+dialog {
+  margin: auto; width: min(26rem, calc(100vw - 2rem)); border: 0; border-radius: var(--r-panel); padding: var(--e5); background: var(--superficie); color: var(--texto);
+}
+dialog::backdrop { background: oklch(0.2 0.05 262 / 0.6); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
+}
