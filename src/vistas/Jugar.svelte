@@ -21,7 +21,15 @@
       : a.grupo && new Set(nombres.map((n) => n.toLowerCase())).size < nombres.length ? 'Hay dos nombres iguales.' : '',
   );
   const RONDAS = [5, 10, 20];
+  let formulario = $state<HTMLFormElement>();
+  function tecla(e: KeyboardEvent) {
+    if (e.key !== 'Enter' || e.repeat || e.target !== document.body) return;
+    e.preventDefault();
+    formulario?.requestSubmit();
+  }
 </script>
+
+<svelte:window onkeydown={tecla} />
 
 {#if datos.canciones.length < MIN_CANCIONES}
   <section class="vacio">
@@ -36,7 +44,7 @@
     {/if}
   </section>
 {:else}
-  <form onsubmit={(e) => { e.preventDefault(); if (!pega) empezar($state.snapshot(a)); }}>
+  <form bind:this={formulario} onsubmit={(e) => { e.preventDefault(); if (!pega) empezar($state.snapshot(a)); }}>
     <h1 class="oculto">Jugar</h1>
     <fieldset class="modos">
       <legend><h2>¿Cómo la adivinas?</h2></legend>
@@ -101,7 +109,7 @@
         </ul>
       {/if}
       <div class="ya">
-        <button class="pieza roja grande" disabled={!!pega}><Play size={22} fill="currentColor" aria-hidden="true" />Jugar</button>
+        <button class="pieza roja grande" disabled={!!pega}><Play size={22} fill="currentColor" aria-hidden="true" />Jugar<kbd aria-hidden="true">↵</kbd></button>
         {#if pega}<p class="nota" role="status">{pega}</p>{/if}
       </div>
     </div>

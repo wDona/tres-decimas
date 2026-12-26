@@ -99,6 +99,9 @@ legend { padding: 0; }
 .campo::placeholder { color: var(--texto-2); opacity: 1; }
 .panel { background: var(--superficie); border-radius: var(--r-panel); padding: var(--e5); }
 .fallo { color: light-dark(oklch(0.46 0.18 28), oklch(0.8 0.12 28)); font-weight: 600; }
+/* la tecla que hace lo mismo que el botón; sin teclado no se enseña */
+kbd { flex: none; padding: 3px 6px; border: 1.5px solid currentColor; border-radius: 6px; font: 700 var(--t-1) / 1 var(--fuente-titulo); white-space: nowrap; }
+@media (hover: none) { kbd { display: none; } }
 .bien { color: light-dark(oklch(0.42 0.1 160), oklch(0.82 0.11 160)); font-weight: 600; }
 
 dialog {

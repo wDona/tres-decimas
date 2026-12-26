@@ -186,7 +186,11 @@
     e.preventDefault();
     if (!dichas.some((d) => d.trim())) return;
     if (J.completaBien(reto!, dichas)) resolver(true);
-    else fallar('No es eso.');
+    else {
+      dichas = dichas.map(() => ''); // se empieza de cero
+      fallar('No es eso.');
+      if (matchMedia('(hover: hover)').matches) campos()[0]?.focus({ preventScroll: true });
+    }
   }
 
   function siguiente() {
@@ -241,21 +245,56 @@
 
   $effect(() => { if (salir) untrack(() => (fase === 'fin' ? terminar() : dialogo?.showModal())); });
 
-  function tecla(e: KeyboardEvent) {
-    if (salir || e.ctrlKey || e.metaKey || e.altKey) return;
-    const escribe = e.target instanceof HTMLInputElement;
-    if (e.key === 'Escape') {
-      e.preventDefault(); // si no, la misma pulsación cierra el diálogo que abre
-      if (fase === 'fin') terminar();
-      else salir = true;
-    } else if (e.key === ' ' && !escribe && !(e.target instanceof HTMLButtonElement)) {
-      e.preventDefault();
-      oir();
-    } else if (/^[1-4]$/.test(e.key) && !escribe && fase === 'juega') {
-      const n = Number(e.key) - 1;
-      if (opciones[n]) elegir(opciones[n]);
-      else if (reto?.opciones[n]) elegirPalabra(reto.opciones[n]);
+  const hayAyuda = $derived((modo === 'escalera' && peldano < PELDANOS.length - 1) || (modo === 'capas' && !conVoz) || (modo === 'pistas' && vistas < lasPistas.length));
+  function ayuda() {
+    if (fase !== 'juega' || !hayAyuda) return;
+    if (modo === 'escalera') subir();
+    else if (modo === 'capas') meterVoz();
+    else {
+      vistas++;
+      gastado++;
     }
+    // el foco vuelve a la respuesta: si se quedara en el botón, Espacio pediría otra ayuda sin querer
+    if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
+    if (matchMedia('(hover: hover)').matches) campos()[0]?.focus({ preventScroll: true });
+  }
+
+  let raiz: HTMLElement;
+  const campos = () => [...raiz.querySelectorAll<HTMLInputElement>('.responde .campo')];
+
+  /** Toda la partida se juega sin ratón. Las teclas están escritas en los botones. */
+  function tecla(e: KeyboardEvent) {
+    if (salir || e.isComposing || e.metaKey || e.altKey) return;
+    const campo = e.target instanceof HTMLInputElement ? e.target : null, boton = e.target instanceof HTMLButtonElement;
+    const hacer = (f: () => void) => {
+      e.preventDefault(); // si no, la misma pulsación actúa también sobre lo que salga después
+      if (!e.repeat) f();
+    };
+    if (e.key === 'Escape') return hacer(() => { if (fase === 'fin') terminar(); else salir = true; });
+    if (e.key === 'Enter' && e.repeat) return e.preventDefault(); // dejarla pulsada no se salta la solución
+    if (fase !== 'juega') {
+      if (e.key === 'Enter' && !boton) hacer(() => raiz.querySelector<HTMLButtonElement>('.centro .grande')?.click());
+      return;
+    }
+    if (e.ctrlKey) {
+      if (e.key === 'Enter') hacer(() => resolver(false));
+      else if (e.key === ' ') hacer(oir);
+      return;
+    }
+    const vacio = !campo?.value;
+    if (e.key === ' ' && vacio && !boton && suena) return hacer(oir);
+    if (e.key === 'ArrowRight' && vacio && hayAyuda) return hacer(ayuda);
+    if (campo && reto) {
+      const v = campos(), n = v.indexOf(campo);
+      const va = e.key === 'Enter' ? v.slice(n + 1).find((x) => !x.value.trim()) : e.key === 'ArrowDown' ? v[n + 1] : e.key === 'ArrowUp' ? v[n - 1] : undefined;
+      if (va) hacer(() => va.focus());
+      return;
+    }
+    if (campo) return;
+    const n = Number(e.key) - 1;
+    if (opciones[n]) hacer(() => elegir(opciones[n]));
+    else if (reto?.opciones[n]) hacer(() => elegirPalabra(reto!.opciones[n]));
+    else if (e.key.length === 1 && e.key !== ' ') campos()[0]?.focus(); // se puede empezar a escribir sin pinchar en el campo
   }
   const enfocar = (n: HTMLElement) => { n.focus({ preventScroll: true }); };
 
@@ -268,9 +307,9 @@
 
 <svelte:window onkeydown={tecla} />
 
-<div class="partida">
+<div class="partida" bind:this={raiz}>
   <header>
-    <button class="plano" onclick={() => (fase === 'fin' ? terminar() : (salir = true))}><X size={20} aria-hidden="true" />Salir</button>
+    <button class="plano" onclick={() => (fase === 'fin' ? terminar() : (salir = true))}><X size={20} aria-hidden="true" />Salir<kbd aria-hidden="true">Esc</kbd></button>
     {#if fase !== 'fin'}
       <p class="num"><span class="oculto">Canción</span> {Math.floor(i / jugadores.length) + 1} de {Math.ceil(cola.length / jugadores.length)}</p>
       <p class="num marcador">{#if enGrupo}<span class="corta">{jugadores[quien]}</span>{/if}<b>{total(quien)}</b> puntos</p>
@@ -302,7 +341,7 @@
             <div class="surco"><div class="trozo {COLORES[(tiempo.n - 1) % 4]}" style:width="{Math.max(3, tiempo.s * 10)}%">{#if sonando}{#key vez}<i style:animation-duration="{sonando}s"></i>{/key}{/if}</div></div>
           </div>
           <p class="nota num">
-            <b>{tiempo.s.toLocaleString('es')} s</b>
+            <kbd aria-hidden="true">Espacio</kbd> <b>{tiempo.s.toLocaleString('es')} s</b>
             {#if modo === 'escalera'}· peldaño {peldano + 1} de 8{:else if oida}· {repetidas < J.TOPE_REPETIR ? 'repetir resta un 10 %' : 'repetir ya no resta más'}{/if}
           </p>
           {#if conLetra}<blockquote>{#each trozo as l}<p>{l}</p>{/each}{#if deOtra}<footer class="nota">De otra parte de la canción</footer>{/if}</blockquote>{/if}
@@ -330,18 +369,19 @@
           </div>
         {:else if reto}
           <form class="huecos" onsubmit={completar}>
-            {#each reto.faltan as _, n}<input class="campo" aria-label={reto.entera ? 'La frase siguiente' : `Hueco ${n + 1}`} placeholder={reto.entera ? 'La frase siguiente' : `Hueco ${n + 1}`} autocomplete="off" autocapitalize="off" spellcheck="false" bind:value={dichas[n]} />{/each}
-            <button class="pieza verde">Responder</button>
+            {#each reto.faltan as _, n}<input class="campo" aria-label={reto.entera ? 'La frase siguiente' : `Hueco ${n + 1}`} placeholder={reto.entera ? 'La frase siguiente' : `Hueco ${n + 1}`} autocomplete="off" autocapitalize="off" spellcheck="false" bind:value={dichas[n]} {@attach (x) => { if (n === 0 && matchMedia('(hover: hover)').matches) x.focus({ preventScroll: true }); }} />{/each}
+            <button class="pieza verde">Responder<kbd aria-hidden="true">↵</kbd></button>
           </form>
         {:else}
           <Respuesta {todas} enviar={responder} vacio={() => oir()} />
         {/if}
         <div class="ayudas">
-          {#if modo === 'escalera' && peldano < 7}<button class="pieza amarilla" onclick={subir}><ChevronsUp size={20} aria-hidden="true" />Oír {PELDANOS[peldano + 1].nombre}</button>{/if}
-          {#if modo === 'capas' && !conVoz}<button class="pieza amarilla" onclick={meterVoz}><Layers size={20} aria-hidden="true" />Meter la voz</button>{/if}
-          {#if modo === 'pistas' && vistas < lasPistas.length}<button class="pieza amarilla" onclick={() => { vistas++; gastado++; }}>Ver otra pista</button>{/if}
-          <button class="plano" onclick={() => resolver(false)}>No la sé</button>
+          {#if modo === 'escalera' && peldano < 7}<button class="pieza amarilla" onclick={ayuda}><ChevronsUp size={20} aria-hidden="true" />Oír {PELDANOS[peldano + 1].nombre}<kbd aria-hidden="true">→</kbd></button>{/if}
+          {#if modo === 'capas' && !conVoz}<button class="pieza amarilla" onclick={ayuda}><Layers size={20} aria-hidden="true" />Meter la voz<kbd aria-hidden="true">→</kbd></button>{/if}
+          {#if modo === 'pistas' && vistas < lasPistas.length}<button class="pieza amarilla" onclick={ayuda}>Ver otra pista<kbd aria-hidden="true">→</kbd></button>{/if}
+          <button class="plano" onclick={() => resolver(false)}>No la sé<kbd aria-hidden="true">Ctrl ↵</kbd></button>
         </div>
+        {#if !opciones.length && !reto}<p class="nota truco"><kbd>Tab</kbd> elige una sugerencia{#if suena}{' · '}<kbd>Ctrl Espacio</kbd> vuelve a sonar mientras escribes{/if}</p>{/if}
       </div>
     </section>
   {:else if fase === 'resuelta' && c && ultima}
@@ -351,7 +391,7 @@
       <h1>{c.titulo}</h1>
       <p class="autor">{c.artista}{c.ano ? ` · ${c.ano}` : ''}</p>
       {#if reto}<p class="solucion">{reto.entera ? reto.faltan[0] : reto.trozos.map((t) => t ?? '\u0000').join(' ').split('\u0000').flatMap((t, n) => [t, reto!.faltan[n] ?? '']).join('')}</p>{/if}
-      <button class="pieza roja grande" {@attach enfocar} onclick={siguiente}>{i + 1 < cola.length ? 'Siguiente canción' : 'Ver resultado'}</button>
+      <button class="pieza roja grande" {@attach enfocar} onclick={siguiente}>{i + 1 < cola.length ? 'Siguiente canción' : 'Ver resultado'}<kbd aria-hidden="true">↵</kbd></button>
     </section>
   {:else if fase === 'fin'}
     <section class="centro fin">
@@ -421,8 +461,9 @@
   .opciones span { min-width: 0; }
   .opciones b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; font-size: var(--t1); line-height: 1.15; }
   .opciones small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 500 var(--t-1) / 1.3 var(--fuente); }
-  kbd { flex: none; font: 700 var(--t-1) / 1 var(--fuente-titulo); }
-  @media (hover: none) { kbd { display: none; } }
+  .truco { text-align: center; }
+  .nota kbd { margin-right: 2px; }
+  @media (hover: none) { .truco { display: none; } }
   .huecos { display: flex; flex-wrap: wrap; gap: var(--e3); }
   .huecos .campo { flex: 1 1 9rem; width: auto; }
   .ayudas { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--e2) var(--e4); }

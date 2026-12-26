@@ -16,10 +16,11 @@
     [texto, activa] = ['', -1];
   }
   function tecla(e: KeyboardEvent) {
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    if (['ArrowDown', 'ArrowUp', 'Tab'].includes(e.key)) {
       if (!salen.length) return;
+      const baja = e.key === 'ArrowDown' || (e.key === 'Tab' && !e.shiftKey);
       e.preventDefault();
-      activa = (activa + (e.key === 'ArrowDown' ? 1 : -1) + salen.length + (activa < 0 && e.key === 'ArrowUp' ? 1 : 0)) % salen.length;
+      activa = (activa + (baja ? 1 : -1) + salen.length + (activa < 0 && !baja ? 1 : 0)) % salen.length;
     } else if (e.key === 'Escape' && salen.length) {
       e.stopPropagation();
       cerrada = true;
@@ -40,7 +41,7 @@
       {/each}
     </ul>
   </div>
-  <button class="pieza verde">Responder</button>
+  <button class="pieza verde">Responder<kbd aria-hidden="true">↵</kbd></button>
 </form>
 
 <style>
