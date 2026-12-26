@@ -29,7 +29,7 @@ stateDiagram-v2
 | Campo | ✅ | ⚠️ Límite | ❌ |
 |---|---|---|---|
 | Canciones para jugar | 4 o más | 4 ✅ · 3 ❌ | — |
-| Canciones por lista | 1-1000 | Spotify, 100 con aviso | privada |
+| Canciones por lista | 1-1000 | se leen las 1000 primeras, con aviso | privada |
 | Códigos equivocados | 0-19 | 20 bloquea | — |
 | Escuchas por ronda | sin límite | restan las 5 primeras repeticiones | — |
 | Intentos escribiendo | 1-3 | 3 ✅ · 4 ❌ | — |

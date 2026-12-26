@@ -85,20 +85,82 @@ def buscar(texto):
                    for x in l if x.get("nb_tracks")])
 
 
-def spotify(tipo, sid):
-    """(nombre, filas, aviso). Sin cuenta, Spotify solo enseña las 100 primeras de una lista."""
+def pagina_spotify(tipo, sid):
+    """Los datos de una página pública. A veces falla suelta: se prueba tres veces, salvo si Spotify pide parar."""
+    for espera in (1, 3, None):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(f"https://open.spotify.com/embed/{tipo}/{sid}", headers=NAVEGADOR), timeout=15) as r:
+                html = r.read(8_000_000).decode("utf-8", "replace")
+            estado = json.loads(re.search(r'id="__NEXT_DATA__"[^>]*>(.*?)</script>', html, re.S)[1])["props"]["pageProps"]["state"]
+            estado["data"]["entity"]
+            return estado
+        except (OSError, ValueError, KeyError, TypeError) as e:
+            print("spotify,", tipo, sid, repr(e), file=sys.stderr)
+            if espera is None or getattr(e, "code", 0) in (404, 429):
+                raise
+        time.sleep(espera)
+
+
+def fila_spotify(sid):
+    """Una canción, de su página pública. None si no está; si Spotify pide parar, se para."""
     try:
-        with urllib.request.urlopen(urllib.request.Request(f"https://open.spotify.com/embed/{tipo}/{sid}", headers=NAVEGADOR), timeout=15) as r:
-            html = r.read(8_000_000).decode("utf-8", "replace")
-        e = json.loads(re.search(r'id="__NEXT_DATA__"[^>]*>(.*?)</script>', html, re.S)[1])["props"]["pageProps"]["state"]["data"]["entity"]
+        e = pagina_spotify("track", sid)["data"]["entity"]
+        return ", ".join(a["name"] for a in e.get("artists") or []), e.get("name") or e.get("title"), e.get("duration")
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        if getattr(e, "code", 0) == 429:
+            raise
+        return None
+
+
+def resto_spotify(estado, sid, filas):
+    """Las que la página de la lista no enseña (de la 101 en adelante), con el acceso de visitante que da ella misma. (filas, aviso)"""
+    try:
+        pase = estado["settings"]["session"]["accessToken"]
+        pet = urllib.request.Request(f"https://spclient.wg.spotify.com/playlist/v2/playlist/{sid}?format=json", headers={**NAVEGADOR, "Authorization": f"Bearer {pase}", "Accept": "application/json"})
+        with urllib.request.urlopen(pet, timeout=15) as r:
+            d = json.load(r)
+        ids = [m[1] for x in d["contents"]["items"] if (m := re.fullmatch(r"spotify:track:([A-Za-z0-9]{22})", x["uri"]))]
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        print("spotify, lista entera:", e, file=sys.stderr)
+        return filas, "Spotify solo ha dejado ver las 100 primeras. Prueba más tarde, o importa la lista en CSV."
+    total = len(ids)
+    faltan = [x for x in ids[:MAX_LISTA] if x not in {(t.get("uri") or "").split(":")[-1] for t in estado["data"]["entity"]["trackList"]}]
+    nuevas, perdidas = [], 0
+    with ThreadPoolExecutor(6) as pool:
+        tareas = [pool.submit(fila_spotify, x) for x in faltan]
+        for n, t in enumerate(tareas, 1):
+            try:
+                f = t.result()
+            except urllib.error.HTTPError:
+                for x in tareas:
+                    x.cancel()
+                perdidas = len(faltan) - len(nuevas)
+                break
+            if f:
+                nuevas.append(f)
+            else:
+                perdidas += 1
+            if n % 10 == 0:
+                emitir("paso", texto=f"{len(filas) + n} de {len(filas) + len(faltan)}")
+    aviso = f"Spotify no ha dejado leer {perdidas} de las {total} canciones. Vuelve a pegar el enlace más tarde." if perdidas else ""
+    return filas + nuevas, aviso or (f"La lista tiene {total} canciones; se leen las {MAX_LISTA} primeras." if total > MAX_LISTA else "")
+
+
+def spotify(tipo, sid):
+    """(nombre, filas, aviso)."""
+    try:
+        estado = pagina_spotify(tipo, sid)
+        e = estado["data"]["entity"]
     except (OSError, ValueError, KeyError, TypeError):
         raise Aviso("Spotify no deja ver ese enlace. Comprueba que la lista sea pública.")
+    aviso = ""
     if tipo == "track":
         filas = [(", ".join(a["name"] for a in e.get("artists") or []), e.get("name") or e.get("title"), e.get("duration"))]
     else:
         filas = [(t.get("subtitle"), t.get("title"), t.get("duration")) for t in e.get("trackList") or []]
+        if tipo == "playlist" and len(filas) >= 100:
+            filas, aviso = resto_spotify(estado, sid, filas)
     filas = [(a.replace("\u00a0", " ").split(",")[0], t, (d or 0) / 1000) for a, t, d in filas if a and t]
-    aviso = "Spotify solo deja ver las 100 primeras de cada lista. Para meterla entera, sácala con Exportify e importa el CSV." if tipo == "playlist" and len(filas) >= 100 else ""
     return e.get("name") or "", filas, aviso
 
 

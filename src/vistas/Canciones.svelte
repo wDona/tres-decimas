@@ -92,7 +92,7 @@
     <button class="pieza azul" disabled={buscando}><Search size={18} aria-hidden="true" />{buscando ? 'Buscando…' : 'Buscar'}</button>
   </form>
   <p class="aviso" role="status">{#if error}<span class="fallo">{error}</span>{:else if buscando && leyendo}<span class="num">Leyendo la lista: {leyendo}</span>{:else}{aviso}{/if}</p>
-  <p class="importar nota"><span>¿Una lista de Spotify de más de 100? Sácala en CSV con exportify.net.</span><button class="plano" disabled={buscando} onclick={() => archivo?.click()}><FileUp size={18} aria-hidden="true" />Importar CSV</button></p>
+  <p class="importar nota"><span>¿Tienes una lista en un archivo?</span><button class="plano" disabled={buscando} onclick={() => archivo?.click()}><FileUp size={18} aria-hidden="true" />Importar CSV</button></p>
   <input type="file" accept=".csv,text/csv" hidden bind:this={archivo} onchange={importar} />
 
   {#if halladas}
