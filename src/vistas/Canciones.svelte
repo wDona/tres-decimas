@@ -2,7 +2,7 @@
   import { Check, Plus, RotateCw, Search, Trash2, X } from '@lucide/svelte';
   import { onMount } from 'svelte';
   import * as api from '../lib/api.ts';
-  import { plano, plural, type Cancion } from '../lib/juego.ts';
+  import { clave, plano, plural, type Cancion } from '../lib/juego.ts';
   import Portada from '../lib/Portada.svelte';
 
   let { datos, refrescar }: { datos: api.Estado; refrescar: () => Promise<void> } = $props();
@@ -20,8 +20,8 @@
     return () => void fin.then((f) => f());
   });
 
-  const tengo = $derived(new Set([...datos.canciones.map((c) => c.id), ...datos.cola.map((e) => e.id)]));
-  const nuevas = $derived((halladas ?? []).filter((h) => !tengo.has(h.id)));
+  const tengo = $derived(new Set([...datos.canciones, ...datos.cola].map(clave)));
+  const nuevas = $derived([...new Map((halladas ?? []).filter((h) => !tengo.has(clave(h))).map((h) => [clave(h), h])).values()]);
   const vistas = $derived(datos.canciones.filter((c) => plano(`${c.titulo} ${c.artista}`).includes(plano(filtro))));
   const fallidas = $derived(datos.cola.filter((e) => e.estado === 'fallo').length);
   const LETRA = { tiempos: '', texto: 'Letra sin tiempos', no: 'Sin letra' };
@@ -102,7 +102,7 @@
           <li>
             {#if h.portada}<img src={h.portada} alt="" width="48" height="48" loading="lazy" />{:else}<span class="hueco"></span>{/if}
             <span class="que"><b class="corta">{h.titulo}</b><small class="corta">{h.artista}</small></span>
-            {#if tengo.has(h.id)}<span class="nota ya"><Check size={18} aria-hidden="true" />Añadida</span>
+            {#if tengo.has(clave(h))}<span class="nota ya"><Check size={18} aria-hidden="true" />Añadida</span>
             {:else}<button class="plano" aria-label="Añadir {h.titulo}, de {h.artista}" onclick={() => anadir([h])}><Plus size={18} aria-hidden="true" />Añadir</button>{/if}
           </li>
         {/each}

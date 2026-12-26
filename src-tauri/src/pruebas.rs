@@ -19,7 +19,7 @@ fn cancion(d: &Datos, id: &str) -> PathBuf {
         .status()
         .unwrap();
     assert!(ok.success());
-    let c = Cancion { id: id.into(), artista: "Ártista".into(), titulo: "Título".into(), disco: String::new(), ano: 0, duracion: 12.0, letra: "no".into(), capas: false, portada: false, rev: 7 };
+    let c = Cancion { id: id.into(), artista: "Ártista".into(), titulo: "Título".into(), disco: String::new(), ano: 0, duracion: 12.0, letra: "no".into(), capas: false, ganancia: 0.0, portada: false, rev: 7 };
     escribir(&b.join("meta.json"), &c).unwrap();
     d.publicar(id).unwrap();
     d.fichero(id, "audio.m4a").unwrap()

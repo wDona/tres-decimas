@@ -62,14 +62,14 @@ pub fn cortar(ruta: &Path, inicio: f64, segundos: f64) -> Result<Vec<f32>, Strin
 }
 
 /// Formato para la pantalla: i16 little endian con 5 ms de entrada y salida, para que el corte no haga clic.
-pub fn a_bytes(m: &[f32]) -> Vec<u8> {
-    let (n, borde) = (m.len() / 2, HZ as usize / 200);
+pub fn a_bytes(m: &[f32], db: f32) -> Vec<u8> {
+    let (n, borde, volumen) = (m.len() / 2, HZ as usize / 200, 10f32.powf(db / 20.0));
     m.iter()
         .enumerate()
         .flat_map(|(i, x)| {
             let k = i / 2;
             let g = (k.min(n - 1 - k) as f32 / borde as f32).min(1.0);
-            (((x * g).clamp(-1.0, 1.0) * i16::MAX as f32) as i16).to_le_bytes()
+            (((x * g * volumen).clamp(-1.0, 1.0) * i16::MAX as f32) as i16).to_le_bytes()
         })
         .collect()
 }

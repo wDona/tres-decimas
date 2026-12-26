@@ -230,7 +230,7 @@ def descargar(c, destino):
                 v = L.pick_video(videos, c["artista"], c["titulo"], c["duracion"])
                 if not v:
                     raise Aviso("No encuentro esta canción en YouTube con la misma duración.")
-                with YoutubeDL({**comun, "format": "bestaudio/best", "outtmpl": f"{destino}.%(ext)s"}) as y:
+                with YoutubeDL({**comun, "format": "140/bestaudio/best", "outtmpl": f"{destino}.%(ext)s"}) as y:
                     return Path(y.prepare_filename(y.extract_info(v["url"], download=True)))
         except DownloadError as e:
             print(e, file=sys.stderr)
@@ -264,11 +264,24 @@ def frases(lineas):
     return [{"t": l.get("t"), "texto": l["text"]} for l in lineas if l.get("text", "").strip()]
 
 
-def terminar(c, d, letra, ano, capas):
+def a_m4a(crudo, salida):
+    """El m4a de YouTube ya vale: se copia tal cual y solo se mide su volumen. Convertir costaba 6 s por canción.
+    Devuelve los dB que hay que darle al reproducir para que todas suenen igual, sin pasarse del máximo."""
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=codec_name,profile,sample_rate,channels", "-of", "json", str(crudo)],
+                       capture_output=True, text=True)
+    p = (json.loads(r.stdout or "{}").get("streams") or [{}])[0]
+    vale = (p.get("codec_name"), p.get("profile"), p.get("sample_rate"), p.get("channels")) == ("aac", "LC", "44100", 2)
+    ffmpeg("-i", str(crudo), *(["-vn", "-c:a", "copy", "-movflags", "+faststart", "-map_metadata", "-1"] if vale else AAC), str(salida))
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-nostdin", "-i", str(salida), "-af", "ebur128=peak=sample:framelog=quiet", "-f", "null", "-"], capture_output=True, text=True)
+    volumen, pico = re.findall(r"I:\s+(-?[\d.]+) LUFS", r.stderr), re.findall(r"Peak:\s+(-?[\d.]+) dBFS", r.stderr)
+    return round(max(-20.0, min(-14 - float(volumen[-1]), 12.0, -1 - float(pico[-1]))), 2) if volumen and pico else 0.0
+
+
+def terminar(c, d, letra, ano, capas, ganancia=0.0):
     escribir(d / "letra.json", letra)
     con_tiempo = bool(letra) and all(l["t"] is not None for l in letra)
     meta = {"id": c["id"], "artista": c["artista"], "titulo": c["titulo"], "disco": c.get("disco") or "", "ano": ano, "duracion": segundos(d / "audio.m4a"),
-            "letra": "tiempos" if con_tiempo else "texto" if letra else "no", "capas": capas, "portada": (d / "portada.jpg").exists(), "rev": int(time.time() * 1000)}
+            "letra": "tiempos" if con_tiempo else "texto" if letra else "no", "capas": capas, "ganancia": ganancia, "portada": (d / "portada.jpg").exists(), "rev": int(time.time() * 1000)}
     escribir(d / "meta.json", meta)
     emitir("hecho", cancion=meta)
 
@@ -281,15 +294,15 @@ def segundos(p):
 def preparar(carpeta):
     c, d = json.load(sys.stdin), Path(carpeta)
     d.mkdir(parents=True, exist_ok=True)
-    emitir("paso", texto="Buscando la letra")
-    letra = frases(L.buscar_letra(c["artista"], c["titulo"], c.get("disco") or "", c["duracion"]))
-    ano = portada_y_ano(c, d)
     emitir("paso", texto="Descargando")
-    crudo = descargar(c, d / "crudo")
-    emitir("paso", texto="Convirtiendo")
-    ffmpeg("-i", str(crudo), "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", *AAC, str(d / "audio.m4a"))
-    crudo.unlink()
-    terminar(c, d, letra, ano, False)
+    with ThreadPoolExecutor(2) as pool:  # la letra y la portada, mientras baja
+        letra = pool.submit(L.buscar_letra, c["artista"], c["titulo"], c.get("disco") or "", c["duracion"])
+        ano = pool.submit(portada_y_ano, c, d)
+        crudo = descargar(c, d / "crudo")
+        ganancia = a_m4a(crudo, d / "audio.m4a")
+        crudo.unlink()
+        emitir("paso", texto="Buscando la letra")
+        terminar(c, d, frases(letra.result()), ano.result(), False, ganancia)
 
 
 def karaoke(origen, carpeta):

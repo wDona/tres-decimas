@@ -2,7 +2,7 @@
 
 export type Cancion = {
   id: string; artista: string; titulo: string; disco: string; ano: number; duracion: number;
-  letra: 'tiempos' | 'texto' | 'no'; capas: boolean; portada: boolean; rev: number;
+  letra: 'tiempos' | 'texto' | 'no'; capas: boolean; ganancia?: number; portada: boolean; rev: number;
 };
 export type Frase = { t: number | null; texto: string };
 export type Modo = 'fragmento' | 'escalera' | 'reves' | 'capas' | 'letra' | 'completa' | 'portada' | 'pistas';
@@ -92,6 +92,10 @@ export function acierta(texto: string, c: Cancion): boolean {
   const sinArtista = plano(` ${dicho} `.replace(` ${artista} `, ' '));
   return [plano(c.titulo), plano(tituloCorto(c.titulo))].some((t) => igual(dicho, t) || (artista !== t && igual(sinArtista, t)));
 }
+
+/** Para no añadir dos veces la misma: un remaster o un «feat.» no la hacen otra; un directo o un remix, sí. */
+export const clave = (c: { artista: string; titulo: string }) =>
+  `${plano(c.artista)}|${plano(c.titulo.replace(/\s*[([]\s*(feat|ft|with|con)\b[^)\]]*[)\]]/gi, '').replace(/\s*[([][^)\]]*\bremaster[^)\]]*[)\]]/gi, '').replace(/\s+-\s+[^-]*\bremaster.*$/i, '').replace(/\s+(feat|ft)\.?\s[^([]*$/i, '')) || plano(c.titulo)}`;
 
 export const mismaCancion = (a: Cancion, b: Cancion) => plano(tituloCorto(a.titulo)) === plano(tituloCorto(b.titulo));
 

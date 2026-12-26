@@ -16,6 +16,12 @@ test('respuestas escritas', () => {
   assert.equal(J.acierta('Metallica', c('f', 'Metallica', 'Metallica')), true);
 });
 
+test('repetidas al añadir', () => {
+  const k = (titulo: string) => J.clave({ artista: 'Ana', titulo });
+  for (const t of ['Sol (Remastered 2011)', 'Sol - 2011 Remaster', 'SOL [feat. Leo]', 'Sol feat. Leo', 'Sol (feat. Leo) (2009 Remastered Version)']) assert.equal(k(t), k('Sol'), t);
+  for (const t of ['Sol (Live)', 'Sol - Live', 'Sol (Leo Remix)', 'Sol 2', 'Sol (feat. Leo) [Leo Remix]']) assert.notEqual(k(t), k('Sol'), t);
+});
+
 test('opciones: cuatro distintas y siempre la buena', () => {
   const todas = [c('1', 'Uno'), c('2', 'uno (Live)'), c('3', 'Dos'), c('4', 'Tres'), c('5', 'Cuatro')];
   for (let i = 0; i < 50; i++) {

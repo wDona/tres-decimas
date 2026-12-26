@@ -1,4 +1,4 @@
-//! La cola del PC: baja y prepara canciones con el motor de Python, de dos en dos.
+//! La cola del PC: baja y prepara canciones con el motor de Python, varias a la vez.
 
 use crate::datos::{escribir, id_valido, leer, Datos};
 use serde::{Deserialize, Serialize};
@@ -11,7 +11,7 @@ use std::{
     sync::{Arc, Condvar, Mutex},
 };
 
-const A_LA_VEZ: usize = 2;
+const A_LA_VEZ: usize = 6; // casi todo es esperar a la red; con más, YouTube empieza a bloquear
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Encargo {

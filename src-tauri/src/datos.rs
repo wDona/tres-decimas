@@ -22,6 +22,9 @@ pub struct Cancion {
     pub letra: String,
     #[serde(default)]
     pub capas: bool,
+    /// dB que hay que darle para que todas suenen igual de fuerte
+    #[serde(default)]
+    pub ganancia: f32,
     #[serde(default)]
     pub portada: bool,
     #[serde(default)]

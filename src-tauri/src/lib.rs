@@ -59,7 +59,7 @@ fn clip(datos: State<Datos>, id: String, pista: String, inicio: f64, segundos: f
     if m.is_empty() {
         return Err("Esa parte de la canción no se puede leer.".into());
     }
-    Ok(Response::new(audio::a_bytes(&m)))
+    Ok(Response::new(audio::a_bytes(&m, datos.cancion(&id)?.ganancia)))
 }
 
 #[tauri::command(async)]
