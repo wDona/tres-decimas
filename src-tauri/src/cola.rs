@@ -189,6 +189,15 @@ impl Cola {
         self.escuchar(p, paso)
     }
 
+    /// Como `pedir`, con un texto largo por la entrada.
+    pub fn pedir_con(&self, orden: &str, entrada: &str, paso: impl Fn(&str)) -> Result<Value, String> {
+        let mut p = self.lanzar(&[orden])?;
+        if let Some(mut e) = p.stdin.take() {
+            let _ = e.write_all(entrada.as_bytes()); // si el motor se cierra antes, lo cuenta `escuchar`
+        }
+        self.escuchar(p, paso)
+    }
+
     fn lanzar(&self, args: &[&str]) -> Result<Child, String> {
         let registro = OpenOptions::new().create(true).append(true).open(self.datos.0.join("motor.log")).map_err(|e| e.to_string())?;
         let mut c = Command::new("uv");

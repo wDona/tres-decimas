@@ -43,7 +43,7 @@ export async function demo(orden: string, a: Record<string, unknown> = {}): Prom
   }
   const halladas = canciones.map((c, i) => ({ ...c, portada: '', id: i < 3 ? c.id : `nueva-${i}` }));
   if (orden === 'buscar') return { canciones: halladas, artistas: [{ ref: 'artista:1', nombre: 'Marta Cobre', imagen: '' }], listas: [{ ref: 'lista:1', nombre: 'Verano en la cocina', imagen: '', n: 40 }] };
-  if (orden === 'lista') return { nombre: 'Verano en la cocina', canciones: halladas, aviso: '' };
+  if (orden === 'lista' || orden === 'lista_csv') return { nombre: 'Verano en la cocina', canciones: halladas, aviso: '' };
   if (orden === 'anadir') return (a.canciones as unknown[]).length;
   if (orden === 'copiar_del_pc') throw 'El código no coincide con el del PC.';
   return null;

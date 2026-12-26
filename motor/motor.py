@@ -6,15 +6,19 @@
 
   buscar <texto>             canciones, artistas y listas del catálogo (Deezer, sin cuenta)
   lista <enlace|artista:ID|lista:ID>   canciones de un enlace de Deezer, Spotify o YouTube, o de un resultado de «buscar»
+  csv                        lee una lista en CSV por stdin
   preparar <carpeta>         lee la canción (JSON) por stdin y deja en la carpeta audio.m4a, letra.json, portada.jpg y meta.json
   karaoke <origen> <carpeta> importa una canción ya hecha en la app Karaoke, con música y voz separadas
 """
 
+import csv
+import io
 import json
 import re
 import subprocess
 import sys
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -94,7 +98,7 @@ def spotify(tipo, sid):
     else:
         filas = [(t.get("subtitle"), t.get("title"), t.get("duration")) for t in e.get("trackList") or []]
     filas = [(a.replace("\u00a0", " ").split(",")[0], t, (d or 0) / 1000) for a, t, d in filas if a and t]
-    aviso = "Spotify solo deja ver las 100 primeras de cada lista. Para el resto, divide la lista en varias." if tipo == "playlist" and len(filas) >= 100 else ""
+    aviso = "Spotify solo deja ver las 100 primeras de cada lista. Para meterla entera, sácala con Exportify e importa el CSV." if tipo == "playlist" and len(filas) >= 100 else ""
     return e.get("name") or "", filas, aviso
 
 
@@ -202,6 +206,38 @@ def lista(ref):
     if not canciones:
         raise Aviso("No he encontrado canciones ahí.")
     emitir("hecho", nombre=nombre, canciones=unicas(canciones), aviso=aviso)
+
+
+COLUMNAS = {
+    "titulo": ("track name", "title", "track", "song", "song name", "name", "titulo", "cancion", "nombre de la cancion"),
+    "artista": ("artist name(s)", "artist name", "artist", "artists", "artist names", "artista", "artistas", "nombre del artista"),
+    "ms": ("duration (ms)", "track duration (ms)", "duration ms", "duration_ms"),
+}
+
+
+def de_csv():
+    """Una lista en CSV (Exportify, TuneMyMusic, Soundiiz), por la entrada. Así entran enteras las de Spotify de más de 100."""
+    texto = sys.stdin.read().lstrip("\ufeff")
+    cabecera = texto.split("\n", 1)[0]
+    filas = csv.reader(io.StringIO(texto, newline=""), delimiter=max(",;\t", key=cabecera.count))
+    plana = lambda s: unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode().strip().lower()  # noqa: E731
+    try:
+        nombres = [plana(x) for x in next(filas, [])]
+        donde = {k: next((nombres.index(v) for v in vs if v in nombres), None) for k, vs in COLUMNAS.items()}
+        if donde["titulo"] is None or donde["artista"] is None:
+            raise Aviso("Ese archivo no parece una lista de canciones: faltan las columnas de título y artista.")
+        halladas = []
+        for f in filas:
+            de = lambda k: f[donde[k]].strip() if donde[k] is not None and donde[k] < len(f) else ""  # noqa: B023, E731
+            titulo, artista = de("titulo"), re.split(r"\s*[;,]\s*", de("artista"))[0]
+            if titulo and artista:
+                halladas.append((artista, titulo, int(de("ms")) / 1000 if de("ms").isdigit() else 0))
+    except csv.Error:
+        raise Aviso("No puedo leer ese archivo. Comprueba que sea un CSV.")
+    if not halladas:
+        raise Aviso("Ese archivo no tiene canciones.")
+    aviso = f"El archivo tiene {len(halladas)} canciones; se leen las {MAX_LISTA} primeras." if len(halladas) > MAX_LISTA else ""
+    emitir("hecho", nombre="", canciones=unicas(casar(halladas[:MAX_LISTA])), aviso=aviso)
 
 
 # ---------------------------------------------------------------- preparar
@@ -325,7 +361,7 @@ def karaoke(origen, carpeta):
 
 
 if __name__ == "__main__":
-    ordenes = {"buscar": buscar, "lista": lista, "preparar": preparar, "karaoke": karaoke}
+    ordenes = {"buscar": buscar, "lista": lista, "csv": de_csv, "preparar": preparar, "karaoke": karaoke}
     try:
         ordenes[sys.argv[1]](*sys.argv[2:])
     except Aviso as e:

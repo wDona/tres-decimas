@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Check, Plus, RotateCw, Search, Trash2, X } from '@lucide/svelte';
+  import { Check, FileUp, Plus, RotateCw, Search, Trash2, X } from '@lucide/svelte';
   import { onMount } from 'svelte';
   import * as api from '../lib/api.ts';
   import { clave, plano, plural, type Cancion } from '../lib/juego.ts';
@@ -12,6 +12,7 @@
   let halladas = $state<api.Hallada[] | null>(null), grupos = $state<api.Grupo[]>([]);
   let abierta = $state(''); // nombre de la lista que se está viendo
   let quitar = $state<Cancion | null>(null), dialogo = $state<HTMLDialogElement>();
+  let archivo = $state<HTMLInputElement>();
   let leyendo = $state(''); // «40 de 230» mientras se lee una lista larga
   let turno = 0;
 
@@ -49,6 +50,16 @@
     const mio = turno, r = await api.lista(g.ref);
     if (mio === turno) [halladas, grupos, abierta, aviso] = [r.canciones, [], g.nombre || r.nombre || 'Del enlace', r.aviso];
   }
+  function importar(e: Event & { currentTarget: HTMLInputElement }) {
+    const f = e.currentTarget.files?.[0];
+    e.currentTarget.value = ''; // para poder elegir otra vez el mismo
+    if (!f) return;
+    void pedir(async () => {
+      if (f.size > 5_000_000) throw 'Ese archivo es demasiado grande para ser una lista de canciones.';
+      const mio = turno, r = await api.listaCsv(await f.text());
+      if (mio === turno) [halladas, grupos, abierta, aviso] = [r.canciones, [], f.name.replace(/\.csv$/i, '').replaceAll('_', ' '), r.aviso];
+    });
+  }
   async function anadir(v: api.Hallada[]) {
     try {
       const n = await api.anadir($state.snapshot(v));
@@ -81,6 +92,8 @@
     <button class="pieza azul" disabled={buscando}><Search size={18} aria-hidden="true" />{buscando ? 'Buscando…' : 'Buscar'}</button>
   </form>
   <p class="aviso" role="status">{#if error}<span class="fallo">{error}</span>{:else if buscando && leyendo}<span class="num">Leyendo la lista: {leyendo}</span>{:else}{aviso}{/if}</p>
+  <p class="importar nota"><span>¿Una lista de Spotify de más de 100? Sácala en CSV con exportify.net.</span><button class="plano" disabled={buscando} onclick={() => archivo?.click()}><FileUp size={18} aria-hidden="true" />Importar CSV</button></p>
+  <input type="file" accept=".csv,text/csv" hidden bind:this={archivo} onchange={importar} />
 
   {#if halladas}
     <section class="panel">
@@ -166,6 +179,7 @@
 <style>
   form { display: flex; gap: var(--e3); margin-top: var(--e4); }
   .aviso { min-height: 1.5rem; margin: var(--e1) 0; }
+  .importar { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--e3); }
   section { margin-top: var(--e5); }
   header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2) var(--e4); margin-bottom: var(--e2); }
   header h2 { flex: 1; min-width: 10rem; }

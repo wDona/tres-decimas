@@ -94,6 +94,11 @@ mod pc {
     }
 
     #[tauri::command(async)]
+    pub fn lista_csv(app: AppHandle, pc: State<Pc>, texto: String) -> R<Value> {
+        pc.cola.pedir_con("csv", &texto, |p| drop(app.emit("leyendo", p)))
+    }
+
+    #[tauri::command(async)]
     pub fn anadir(pc: State<Pc>, canciones: Vec<Value>) -> usize {
         // «karaoke» es una ruta del disco: solo la pone importar_karaoke
         pc.cola.anadir(canciones.into_iter().filter(|c| c.get("karaoke").is_none()).collect())
@@ -181,7 +186,7 @@ pub fn run() {
     });
     #[cfg(desktop)]
     let b = b.invoke_handler(tauri::generate_handler![
-        estado, letra, portada, sitio, clip, borrar, copiar_del_pc, pc::buscar, pc::lista, pc::anadir, pc::importar_karaoke, pc::reintentar,
+        estado, letra, portada, sitio, clip, borrar, copiar_del_pc, pc::buscar, pc::lista, pc::lista_csv, pc::anadir, pc::importar_karaoke, pc::reintentar,
         pc::quitar, pc::compartir, pc::cambiar_codigo
     ]);
     #[cfg(mobile)]

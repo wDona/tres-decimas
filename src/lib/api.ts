@@ -20,7 +20,9 @@ export const sitio = (id: string, segundos: number, oye = segundos, pista: 'todo
 export const clip = (id: string, pista: 'todo' | 'musica', inicio: number, segundos: number) => invoke<ArrayBuffer>('clip', { id, pista, inicio, segundos });
 export const borrar = (id: string) => invoke('borrar', { id });
 export const buscar = (texto: string) => invoke<{ canciones: Hallada[]; artistas: Grupo[]; listas: Grupo[] }>('buscar', { texto });
-export const lista = (ref: string) => invoke<{ nombre: string; canciones: Hallada[]; aviso: string }>('lista', { ref });
+type Lista = { nombre: string; canciones: Hallada[]; aviso: string };
+export const lista = (ref: string) => invoke<Lista>('lista', { ref });
+export const listaCsv = (texto: string) => invoke<Lista>('lista_csv', { texto });
 export const anadir = (canciones: Hallada[]) => invoke<number>('anadir', { canciones });
 export const importarKaraoke = () => invoke<number>('importar_karaoke');
 export const reintentar = () => invoke('reintentar');
