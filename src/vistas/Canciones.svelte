@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Check, Plus, RotateCw, Search, Trash2, X } from '@lucide/svelte';
+  import { onMount } from 'svelte';
   import * as api from '../lib/api.ts';
   import { plano, plural, type Cancion } from '../lib/juego.ts';
   import Portada from '../lib/Portada.svelte';
@@ -11,7 +12,13 @@
   let halladas = $state<api.Hallada[] | null>(null), grupos = $state<api.Grupo[]>([]);
   let abierta = $state(''); // nombre de la lista que se está viendo
   let quitar = $state<Cancion | null>(null), dialogo = $state<HTMLDialogElement>();
+  let leyendo = $state(''); // «40 de 230» mientras se lee una lista larga
   let turno = 0;
+
+  onMount(() => {
+    const fin = api.escuchar<string>('leyendo', (x) => (leyendo = x));
+    return () => void fin.then((f) => f());
+  });
 
   const tengo = $derived(new Set([...datos.canciones.map((c) => c.id), ...datos.cola.map((e) => e.id)]));
   const nuevas = $derived((halladas ?? []).filter((h) => !tengo.has(h.id)));
@@ -21,7 +28,7 @@
 
   async function pedir(f: () => Promise<void>) {
     const mio = ++turno;
-    [buscando, error, aviso] = [true, '', ''];
+    [buscando, error, aviso, leyendo] = [true, '', '', ''];
     try {
       await f();
     } catch (e) {
@@ -34,13 +41,13 @@
     pedir(async () => {
       const q = texto.trim(), mio = turno;
       if (q.length < 2) return cerrar();
-      if (/^(https?:\/\/|open\.spotify|www\.deezer|deezer\.com|link\.deezer)/i.test(q)) return abrir({ ref: q, nombre: '', imagen: '' });
+      if (/^(https?:\/\/|open\.spotify|www\.deezer|deezer\.com|link\.deezer|(www\.|m\.|music\.)?youtu)/i.test(q)) return abrir({ ref: q, nombre: '', imagen: '' });
       const r = await api.buscar(q);
       if (mio === turno) [halladas, grupos, abierta] = [r.canciones, [...r.artistas, ...r.listas], ''];
     });
   async function abrir(g: api.Grupo) {
     const mio = turno, r = await api.lista(g.ref);
-    if (mio === turno) [halladas, grupos, abierta] = [r.canciones, [], g.nombre || r.nombre || 'Del enlace'];
+    if (mio === turno) [halladas, grupos, abierta, aviso] = [r.canciones, [], g.nombre || r.nombre || 'Del enlace', r.aviso];
   }
   async function anadir(v: api.Hallada[]) {
     try {
@@ -70,16 +77,16 @@
 {#if !datos.movil}
   <form role="search" onsubmit={(e) => { e.preventDefault(); void enviar(); }}>
     <label class="oculto" for="q">Buscar una canción, artista o lista, o pegar un enlace</label>
-    <input id="q" class="campo" type="search" autocomplete="off" placeholder="Canción, artista, lista o enlace de Spotify o Deezer" bind:value={texto} />
+    <input id="q" class="campo" type="search" autocomplete="off" placeholder="Canción, artista, lista o enlace de Spotify, Deezer o YouTube" bind:value={texto} />
     <button class="pieza azul" disabled={buscando}><Search size={18} aria-hidden="true" />{buscando ? 'Buscando…' : 'Buscar'}</button>
   </form>
-  <p class="aviso" role="status">{#if error}<span class="fallo">{error}</span>{:else}{aviso}{/if}</p>
+  <p class="aviso" role="status">{#if error}<span class="fallo">{error}</span>{:else if buscando && leyendo}<span class="num">Leyendo la lista: {leyendo}</span>{:else}{aviso}{/if}</p>
 
   {#if halladas}
     <section class="panel">
       <header>
         <h2 class="corta">{abierta || 'Resultados'}</h2>
-        {#if abierta && nuevas.length > 1}<button class="pieza roja" onclick={() => anadir(nuevas)}><Plus size={18} aria-hidden="true" />Añadir las {nuevas.length}</button>{/if}
+        {#if abierta && nuevas.length > 0}<button class="pieza roja" onclick={() => anadir(nuevas)}><Plus size={18} aria-hidden="true" />{nuevas.length === 1 ? 'Añadir la que falta' : `Añadir las ${nuevas.length}`}</button>{/if}
         <button class="plano" onclick={cerrar}><X size={18} aria-hidden="true" />Cerrar</button>
       </header>
       {#if grupos.length}

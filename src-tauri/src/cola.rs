@@ -184,9 +184,9 @@ impl Cola {
     }
 
     /// Orden corta (buscar, leer una lista): devuelve lo que diga el motor.
-    pub fn pedir(&self, orden: &str, arg: &str) -> Result<Value, String> {
+    pub fn pedir(&self, orden: &str, arg: &str, paso: impl Fn(&str)) -> Result<Value, String> {
         let p = self.lanzar(&[orden, arg])?;
-        self.escuchar(p, |_| ())
+        self.escuchar(p, paso)
     }
 
     fn lanzar(&self, args: &[&str]) -> Result<Child, String> {

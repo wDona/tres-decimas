@@ -31,7 +31,7 @@ Los niveles van de 10 s con letra a 0,3 s: 10 · 6 · 4 · 2 · 1 · 0,5 · 0,3.
 
 ## Canciones
 
-En el PC, en «Canciones», busca una canción, un artista o una lista, o pega un enlace de Spotify o Deezer. El PC descarga cada canción y busca su letra. Para llevarlas al móvil, activa «Compartir» en «Móvil» y escribe en el teléfono la dirección y el código. La copia va por la wifi de casa; después se juega sin conexión.
+En el PC, en «Canciones», busca una canción, un artista o una lista, o pega el enlace de una lista entera de Spotify, Deezer o YouTube (hasta 1000 canciones; Spotify solo enseña las 100 primeras). El PC descarga cada canción y busca su letra. Para llevarlas al móvil, activa «Compartir» en «Móvil» y escribe en el teléfono la dirección y el código. La copia va por la wifi de casa; después se juega sin conexión.
 
 La aplicación no trae ninguna canción ni letra. Úsala con música a la que tengas derecho y respeta las condiciones de cada servicio.
 

@@ -5,7 +5,7 @@
 """Motor de Tres Décimas (solo en el PC). Cada orden escribe líneas JSON: {"ev": "paso"|"hecho"|"error", ...}.
 
   buscar <texto>             canciones, artistas y listas del catálogo (Deezer, sin cuenta)
-  lista <enlace|artista:ID|lista:ID>   canciones de un enlace de Deezer o Spotify, o de un resultado de «buscar»
+  lista <enlace|artista:ID|lista:ID>   canciones de un enlace de Deezer, Spotify o YouTube, o de un resultado de «buscar»
   preparar <carpeta>         lee la canción (JSON) por stdin y deja en la carpeta audio.m4a, letra.json, portada.jpg y meta.json
   karaoke <origen> <carpeta> importa una canción ya hecha en la app Karaoke, con música y voz separadas
 """
@@ -24,7 +24,7 @@ from pathlib import Path
 
 import letras as L
 
-MAX_LISTA = 100
+MAX_LISTA = 1000
 NAVEGADOR = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0", "Accept-Language": "es"}
 
 
@@ -82,6 +82,7 @@ def buscar(texto):
 
 
 def spotify(tipo, sid):
+    """(nombre, filas, aviso). Sin cuenta, Spotify solo enseña las 100 primeras de una lista."""
     try:
         with urllib.request.urlopen(urllib.request.Request(f"https://open.spotify.com/embed/{tipo}/{sid}", headers=NAVEGADOR), timeout=15) as r:
             html = r.read(8_000_000).decode("utf-8", "replace")
@@ -89,32 +90,85 @@ def spotify(tipo, sid):
     except (OSError, ValueError, KeyError, TypeError):
         raise Aviso("Spotify no deja ver ese enlace. Comprueba que la lista sea pública.")
     if tipo == "track":
-        filas = [(", ".join(a["name"] for a in e.get("artists") or []), e.get("name") or e.get("title"))]
+        filas = [(", ".join(a["name"] for a in e.get("artists") or []), e.get("name") or e.get("title"), e.get("duration"))]
     else:
-        filas = [(t.get("subtitle"), t.get("title")) for t in e.get("trackList") or []]
-    filas = [(a.replace("\u00a0", " ").split(",")[0], t) for a, t in filas if a and t][:MAX_LISTA]
-    with ThreadPoolExecutor(3) as pool:
-        return e.get("name") or "", [c for c in pool.map(lambda f: en_catalogo(*f), filas) if c]
+        filas = [(t.get("subtitle"), t.get("title"), t.get("duration")) for t in e.get("trackList") or []]
+    filas = [(a.replace("\u00a0", " ").split(",")[0], t, (d or 0) / 1000) for a, t, d in filas if a and t]
+    aviso = "Spotify solo deja ver las 100 primeras de cada lista. Para el resto, divide la lista en varias." if tipo == "playlist" and len(filas) >= 100 else ""
+    return e.get("name") or "", filas, aviso
 
 
-def en_catalogo(artista, titulo):
-    corto = re.split(r"\s+-\s+|\s*[(\[]", titulo)[0]
+# lo que YouTube añade al título y no es la canción
+SOBRA = re.compile(r"[(\[][^)\]]*\b(official|oficial|video|vídeo|videoclip|audio|lyrics?|letra|visuali[sz]er|remaster(ed|izado)?|hd|hq|4k|mv|m/v)\b[^)\]]*[)\]]", re.I)
+
+
+def youtube(url):
+    from yt_dlp import YoutubeDL
+    from yt_dlp.utils import DownloadError
+
+    try:
+        with redirect_stdout(sys.stderr), YoutubeDL({"quiet": True, "no_warnings": True, "extract_flat": "in_playlist", "playlistend": MAX_LISTA}) as y:
+            i = y.extract_info(url, download=False)
+    except DownloadError as e:
+        print(e, file=sys.stderr)
+        raise Aviso("YouTube no deja ver esa lista. Comprueba que no sea privada.")
+    filas = []
+    for v in i["entries"] if "entries" in i else [i]:
+        if not v or not v.get("title") or not v.get("duration"):  # privados y borrados
+            continue
+        canal = re.sub(r"( - Topic|VEVO|\s+Oficial|\s+Official)$", "", v.get("channel") or "").strip()
+        titulo = re.sub(r"\s+", " ", SOBRA.sub(" ", v["title"])).split(" | ")[0].strip(" -–—")
+        partes = re.split(r"\s+[-–—]\s+", titulo, maxsplit=1)
+        artista, nombre = partes if len(partes) == 2 else (canal, titulo)
+        if artista and nombre:
+            filas.append((artista, nombre, v["duration"]))
+    return i.get("title") or "", filas, ""
+
+
+def en_catalogo(artista, titulo, duracion=0):
+    corto = re.split(r"\s+-\s+|\s*[(\[]", titulo)[0] or titulo
     try:
         for t in deezer("search", q=f"{artista} {corto}", limit=5)["data"]:
-            if L.same_title(t["title"], corto) and L.same_artist(t["artist"]["name"], artista):
+            if L.same_title(t["title"], corto) and L.same_artist(t["artist"]["name"], artista) and (not duracion or abs(t["duration"] - duracion) <= 90):
                 return cancion(t)
     except Aviso:
         pass
     return None
 
 
+def casar(filas):
+    """Cada fila, con su portada, disco y duración del catálogo. Las que no estén se quedan como vienen: no se pierde ninguna."""
+    hechas = 0
+    out = []
+    with ThreadPoolExecutor(4) as pool:
+        for (artista, titulo, dur), c in zip(filas, pool.map(lambda f: en_catalogo(*f), filas)):
+            out.append(c or cancion({"artist": {"name": artista}, "title": titulo, "duration": round(dur)}))
+            hechas += 1
+            if hechas % 10 == 0:
+                emitir("paso", texto=f"{hechas} de {len(filas)}")
+    return out
+
+
+def deezer_lista(num):
+    d = deezer(f"playlist/{num}")
+    canciones, total = [], min(d.get("nb_tracks") or 0, MAX_LISTA)
+    for desde in range(0, total, 100):
+        canciones += [cancion(t) for t in deezer(f"playlist/{num}/tracks", index=desde, limit=100)["data"]]
+        emitir("paso", texto=f"{len(canciones)} de {total}")
+    return d.get("title") or "", canciones
+
+
 def lista(ref):
+    aviso = nombre = ""
     m = re.fullmatch(r"(artista|lista):(\d+)", ref)
     if m and m[1] == "artista":
-        nombre, canciones = "", [cancion(t) for t in deezer(f"artist/{m[2]}/top", limit=25)["data"]]
+        canciones = [cancion(t) for t in deezer(f"artist/{m[2]}/top", limit=25)["data"]]
+    elif m:
+        nombre, canciones = deezer_lista(m[2])
     else:
-        u = urllib.parse.urlparse(ref if "://" in ref else f"https://{ref}")
-        host = (u.hostname or "").removeprefix("www.")
+        ref = ref if "://" in ref else f"https://{ref}"
+        u = urllib.parse.urlparse(ref)
+        host = re.sub(r"^(www|m|music)\.", "", u.hostname or "")
         if host == "link.deezer.com":  # enlace corto de «Compartir»
             try:
                 with urllib.request.urlopen(urllib.request.Request(ref, headers=NAVEGADOR), timeout=10) as r:
@@ -124,18 +178,30 @@ def lista(ref):
                 raise Aviso("No he podido abrir ese enlace. Prueba con el enlace largo.")
         dz = re.search(r"/(playlist|album|track)/(\d+)", u.path) if host == "deezer.com" else None
         sp = re.search(r"/(playlist|album|track)/([A-Za-z0-9]{10,40})", u.path) if host == "open.spotify.com" else None
-        if m or dz:
-            tipo, num = ("playlist", m[2]) if m else dz.groups()
-            d = deezer(f"{tipo}/{num}")
+        q = urllib.parse.parse_qs(u.query)
+        pl = q.get("list", [""])[0]
+        vid = q.get("v", [""])[0] or (u.path.strip("/") if host == "youtu.be" else "")
+        yt = None
+        # del enlace solo se usan los identificadores. WL y LL (ver más tarde, me gusta) son privadas; las RD son mezclas sin fin
+        if host in ("youtube.com", "youtu.be"):
+            if re.fullmatch(r"[\w-]{10,80}", pl) and not pl.startswith("RD"):
+                yt = f"https://www.youtube.com/playlist?list={pl}"
+            elif re.fullmatch(r"[\w-]{11}", vid):
+                yt = f"https://www.youtube.com/watch?v={vid}"
+        if dz and dz[1] == "playlist":
+            nombre, canciones = deezer_lista(dz[2])
+        elif dz:
+            d = deezer(f"{dz[1]}/{dz[2]}")
             nombre = d.get("title") or ""
-            canciones = [cancion(d)] if tipo == "track" else [cancion(t, d if tipo == "album" else None) for t in d["tracks"]["data"][:MAX_LISTA]]
-        elif sp:
-            nombre, canciones = spotify(*sp.groups())
+            canciones = [cancion(d)] if dz[1] == "track" else [cancion(t, d) for t in d["tracks"]["data"]]
+        elif sp or yt:
+            nombre, filas, aviso = spotify(*sp.groups()) if sp else youtube(yt)
+            canciones = casar(filas[:MAX_LISTA])
         else:
-            raise Aviso("Pega un enlace de Spotify o de Deezer: una lista, un disco o una canción.")
+            raise Aviso("Pega un enlace de Spotify, Deezer o YouTube: una lista, un disco o una canción.")
     if not canciones:
         raise Aviso("No he encontrado canciones ahí.")
-    emitir("hecho", nombre=nombre, canciones=unicas(canciones))
+    emitir("hecho", nombre=nombre, canciones=unicas(canciones), aviso=aviso)
 
 
 # ---------------------------------------------------------------- preparar

@@ -85,12 +85,12 @@ mod pc {
 
     #[tauri::command(async)]
     pub fn buscar(pc: State<Pc>, texto: String) -> R<Value> {
-        pc.cola.pedir("buscar", &texto)
+        pc.cola.pedir("buscar", &texto, |_| ())
     }
 
     #[tauri::command(async)]
-    pub fn lista(pc: State<Pc>, r#ref: String) -> R<Value> {
-        pc.cola.pedir("lista", &r#ref)
+    pub fn lista(app: AppHandle, pc: State<Pc>, r#ref: String) -> R<Value> {
+        pc.cola.pedir("lista", &r#ref, |p| drop(app.emit("leyendo", p)))
     }
 
     #[tauri::command(async)]
