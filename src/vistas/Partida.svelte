@@ -34,7 +34,7 @@
   // la ronda
   let c = $state.raw<J.Cancion | null>(null);
   let inicio = 0, frases: J.Frase[] = [];
-  let gastado = $state(0), intentos = $state(0), oida = $state(false), peldano = $state(0), foco = $state(0), vistas = $state(1);
+  let gastado = $state(0), intentos = $state(0), oida = $state(false), repetidas = $state(0), peldano = $state(0), foco = $state(0), vistas = $state(1);
   let dicho = $state(''); // el artista, ya acertado
   let consuelo = $state(0); // puntos por el artista: solo cuentan si no sale la canción
   let conVoz = $state(false), mensaje = $state(''), sonando = $state(0), vez = $state(0);
@@ -47,7 +47,7 @@
   const tiempo = $derived(modo === 'escalera' ? PELDANOS[peldano] : J.NIVELES[nivel - 1]);
   const conLetra = $derived(suena && tiempo.n === 1 && trozo.length > 0);
   const lasPistas = $derived(modo === 'pistas' && c ? J.pistas(c, nivel) : []);
-  const vale = $derived(modo === 'escalera' ? J.puntosEscalera(peldano) : J.puntos(nivel, modo === 'portada' ? gastado + foco * 0.4 : gastado));
+  const vale = $derived(modo === 'escalera' ? J.puntosEscalera(peldano) : J.puntos(nivel, gastado + J.gastoRepetir(repetidas) + (modo === 'portada' ? foco * 0.4 : 0)));
   const total = (q: number) => hechas.reduce((s, h) => s + (h.quien === q ? h.puntos : 0), 0);
   const ultima = $derived(hechas.at(-1));
   const tabla = $derived(jugadores.map((nombre, q) => ({ nombre, puntos: total(q), aciertos: hechas.filter((h) => h.quien === q && h.ok).length })).sort((a, b) => b.puntos - a.puntos));
@@ -70,7 +70,7 @@
     callar();
     [fase, error, c] = ['cargando', '', cola[i]];
     [gastado, intentos, oida, peldano, foco, vistas, conVoz, mensaje, sonando, elegida, dichas, trozo, deOtra, reto, frases, opciones] = [0, 0, false, 0, 0, 1, false, '', 0, '', [], [], false, null, [], []];
-    [consuelo, dicho] = [0, ''];
+    [consuelo, dicho, repetidas] = [0, '', 0];
     const x = cola[i];
     try {
       const leida = x.letra === 'no' || modo === 'portada' || modo === 'pistas' ? [] : await api.letra(x.id);
@@ -114,9 +114,10 @@
     }
   }
 
-  /** Se puede oír las veces que se quiera, sin perder puntos. */
-  function oir() {
+  /** Se puede oír las veces que se quiera. En Escalera no resta: ahí lo que cuesta es subir. */
+  function oir(gratis = false) {
     if (fase !== 'juega' || !suena || sonando) return;
+    if (oida && !gratis && modo !== 'escalera') repetidas++;
     oida = true;
     void reproducir(modo === 'capas' && !conVoz ? 'musica' : 'todo', inicio, tiempo.s, modo === 'reves');
   }
@@ -125,14 +126,14 @@
     peldano++;
     callar();
     sonando = 0;
-    oir();
+    oir(true);
   }
   function meterVoz() {
     conVoz = true;
     gastado += 2;
     callar();
     sonando = 0;
-    oir();
+    oir(true);
   }
 
   function resolver(ok: boolean) {
@@ -302,7 +303,7 @@
           </div>
           <p class="nota num">
             <b>{tiempo.s.toLocaleString('es')} s</b>
-            {#if modo === 'escalera'}· peldaño {peldano + 1} de 8{:else if oida}· óyelo las veces que quieras{/if}
+            {#if modo === 'escalera'}· peldaño {peldano + 1} de 8{:else if oida}· {repetidas < J.TOPE_REPETIR ? 'repetir resta un 10 %' : 'repetir ya no resta más'}{/if}
           </p>
           {#if conLetra}<blockquote>{#each trozo as l}<p>{l}</p>{/each}{#if deOtra}<footer class="nota">De otra parte de la canción</footer>{/if}</blockquote>{/if}
         {:else if modo === 'letra'}

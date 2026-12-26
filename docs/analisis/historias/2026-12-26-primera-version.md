@@ -17,7 +17,7 @@ Juego de adivinar canciones escuchándolas un tiempo en cualquier parte, viendo 
 | D2 | 🤖 | Canciones al móvil | Copia por wifi, con código |
 | D3 | 🤖 | Letra con título | Se evita o se tapa |
 | D4 | 🤖 | Marca | Media por canción, por modo y nivel |
-| D5 | 🔄 | Volver a oír | Sin límite y sin restar puntos |
+| D5 | 🔄 | Volver a oír | Sin límite; −10 % cada vez, hasta −50 % |
 | D6 | 🤖 | Reloj | ❌ Sin límite de tiempo |
 | D7 | 🤖 | APK | Lo compila GitHub Actions |
 

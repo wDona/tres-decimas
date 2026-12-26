@@ -219,6 +219,10 @@ export function pistas(c: Cancion, nivel: number): { que: string; dice: string }
 
 export const INTENTOS = 3; // escribiendo; eligiendo, uno
 
+/** Volver a oír no tiene límite: cada vez quita un 10 %, y desde la quinta ya no quita más. En cuartos, como lo demás gastado. */
+export const TOPE_REPETIR = 5;
+export const gastoRepetir = (repetidas: number) => Math.min(repetidas, TOPE_REPETIR) * 0.4;
+
 /** Cada nivel vale 100 más. Cada ayuda o fallo quita un cuarto, y acertar siempre deja al menos otro. */
 export const puntos = (nivel: number, gastado: number) => Math.round(nivel * 100 * Math.max(0.25, 1 - 0.25 * gastado));
 /** Consuelo por decir el artista y no la canción: un quinto de lo que valía en ese momento. */

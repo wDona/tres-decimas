@@ -16,6 +16,11 @@ test('respuestas escritas', () => {
   assert.equal(J.acierta('Metallica', c('f', 'Metallica', 'Metallica')), true);
 });
 
+test('repetir la escucha resta hasta la mitad', () => {
+  assert.deepEqual([0, 1, 4, 5, 6, 99].map((n) => J.puntos(8, J.gastoRepetir(n))), [800, 720, 480, 400, 400, 400]);
+  assert.equal(J.puntos(8, 2 + J.gastoRepetir(99)), 200); // con fallos, el mínimo de siempre
+});
+
 test('artista de consuelo', () => {
   const x = c('a', 'Sol', 'Simon & Garfunkel');
   for (const [dicho, vale] of [['simon y garfunkel', true], ['Garfunkel', true], ['garfunkell', true], ['sol', false], ['', false], ['&', false]] as const) assert.equal(J.aciertaArtista(dicho, x), vale, dicho);
