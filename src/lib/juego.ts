@@ -218,7 +218,6 @@ export function pistas(c: Cancion, nivel: number): { que: string; dice: string }
 // ---------------------------------------------------------------- puntos
 
 export const INTENTOS = 3; // escribiendo; eligiendo, uno
-export const OIDAS = 3;
 
 /** Cada nivel vale 100 más. Cada ayuda o fallo quita un cuarto, y acertar siempre deja al menos otro. */
 export const puntos = (nivel: number, gastado: number) => Math.round(nivel * 100 * Math.max(0.25, 1 - 0.25 * gastado));

@@ -34,7 +34,7 @@
   // la ronda
   let c = $state.raw<J.Cancion | null>(null);
   let inicio = 0, frases: J.Frase[] = [];
-  let gastado = $state(0), intentos = $state(0), oidas = $state(0), peldano = $state(0), foco = $state(0), vistas = $state(1);
+  let gastado = $state(0), intentos = $state(0), oida = $state(false), peldano = $state(0), foco = $state(0), vistas = $state(1);
   let dicho = $state(''); // el artista, ya acertado
   let consuelo = $state(0); // puntos por el artista: solo cuentan si no sale la canción
   let conVoz = $state(false), mensaje = $state(''), sonando = $state(0), vez = $state(0);
@@ -69,7 +69,7 @@
     const yo = ++mia;
     callar();
     [fase, error, c] = ['cargando', '', cola[i]];
-    [gastado, intentos, oidas, peldano, foco, vistas, conVoz, mensaje, sonando, elegida, dichas, trozo, deOtra, reto, frases, opciones] = [0, 0, 0, 0, 0, 1, false, '', 0, '', [], [], false, null, [], []];
+    [gastado, intentos, oida, peldano, foco, vistas, conVoz, mensaje, sonando, elegida, dichas, trozo, deOtra, reto, frases, opciones] = [0, 0, false, 0, 0, 1, false, '', 0, '', [], [], false, null, [], []];
     [consuelo, dicho] = [0, ''];
     const x = cola[i];
     try {
@@ -114,12 +114,10 @@
     }
   }
 
-  const sinOidas = $derived(modo !== 'escalera' && oidas >= J.OIDAS);
-  function oir(gratis = false) {
-    if (fase !== 'juega' || !suena) return;
-    if (sonando || (sinOidas && !gratis)) return;
-    if (oidas > 0 && modo !== 'escalera' && !gratis) gastado++;
-    if (!gratis) oidas++;
+  /** Se puede oír las veces que se quiera, sin perder puntos. */
+  function oir() {
+    if (fase !== 'juega' || !suena || sonando) return;
+    oida = true;
     void reproducir(modo === 'capas' && !conVoz ? 'musica' : 'todo', inicio, tiempo.s, modo === 'reves');
   }
   function subir() {
@@ -127,14 +125,14 @@
     peldano++;
     callar();
     sonando = 0;
-    oir(true);
+    oir();
   }
   function meterVoz() {
     conVoz = true;
     gastado += 2;
     callar();
     sonando = 0;
-    oir(true);
+    oir();
   }
 
   function resolver(ok: boolean) {
@@ -295,8 +293,8 @@
       <h1 class="oculto">{J.MODOS[modo].nombre}</h1>
       <div class="cosa">
         {#if suena}
-          <button class={["disco", { hundida: sonando > 0, chico: conLetra }]} disabled={sinOidas && !sonando} onclick={() => oir()}
-            aria-label={sonando ? 'Sonando' : `${oidas ? 'Oír otra vez' : 'Oír'} ${tiempo.nombre}`}>
+          <button class={["disco", { hundida: sonando > 0, chico: conLetra }]} onclick={() => oir()}
+            aria-label={sonando ? 'Sonando' : `${oida ? 'Oír otra vez' : 'Oír'} ${tiempo.nombre}`}>
             {#if sonando}<Square size={56} fill="currentColor" aria-hidden="true" />{:else}<Play size={72} fill="currentColor" aria-hidden="true" />{/if}
           </button>
           <div class="regla" aria-hidden="true">
@@ -304,7 +302,7 @@
           </div>
           <p class="nota num">
             <b>{tiempo.s.toLocaleString('es')} s</b>
-            {#if modo === 'escalera'}· peldaño {peldano + 1} de 8{:else if oidas}· {sinOidas ? 'ya no puedes oírlo más' : `${J.plural(J.OIDAS - oidas, 'vez más', 'veces más')}, restando puntos`}{/if}
+            {#if modo === 'escalera'}· peldaño {peldano + 1} de 8{:else if oida}· óyelo las veces que quieras{/if}
           </p>
           {#if conLetra}<blockquote>{#each trozo as l}<p>{l}</p>{/each}{#if deOtra}<footer class="nota">De otra parte de la canción</footer>{/if}</blockquote>{/if}
         {:else if modo === 'letra'}
@@ -396,8 +394,7 @@
   .cosa { display: grid; place-content: center; justify-items: center; gap: var(--e4); min-width: 0; grid-template-columns: minmax(0, 1fr); padding: var(--e4) 0; }
   .disco { display: grid; place-items: center; width: clamp(9rem, 28vh, 14rem); aspect-ratio: 1; border: 0; border-radius: 50%; background: var(--rojo); color: var(--nata); box-shadow: 0 10px 0 var(--madera), 0 13px 0 var(--madera-2); margin-bottom: 13px; transition: transform 120ms var(--sale), box-shadow 120ms var(--sale); }
   .chico { width: clamp(6rem, 16vh, 9rem); }
-  .disco:active:not(:disabled), .disco.hundida { transform: translateY(8px); box-shadow: 0 2px 0 var(--madera), 0 5px 0 var(--madera-2); }
-  .disco:disabled { background: light-dark(oklch(0.87 0.055 74), oklch(0.74 0.065 70)); color: var(--tinta); }
+  .disco:active, .disco.hundida { transform: translateY(8px); box-shadow: 0 2px 0 var(--madera), 0 5px 0 var(--madera-2); }
   .disco :global(svg.lucide-play) { margin-left: 8px; }
   .regla { width: min(34rem, 100%); }
   .surco { height: 32px; padding: 6px; border-radius: 16px; background: var(--madera); box-shadow: inset 0 3px 0 var(--madera-2); }
